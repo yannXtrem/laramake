@@ -1,0 +1,37 @@
+apiVersion: batch/v1
+kind: CronJob
+metadata:
+  name: laravel-backup
+  namespace: laravel-production
+spec:
+  schedule: "0 2 * * *"  # Tous les jours à 2h
+  jobTemplate:
+    spec:
+      template:
+        spec:
+          containers:
+          - name: backup
+            image: mysql:8.0
+            command: ["/bin/sh", "-c"]
+            args:
+              - |
+                mysqldump -h mysql-service -u $DB_USER -p$DB_PASS --all-databases > /backup/dump.sql
+            env:
+            - name: DB_USER
+              valueFrom:
+                secretKeyRef:
+                  name: laravel-secrets
+                  key: DB_USERNAME
+            - name: DB_PASS
+              valueFrom:
+                secretKeyRef:
+                  name: laravel-secrets
+                  key: DB_PASSWORD
+            volumeMounts:
+            - name: backup
+              mountPath: /backup
+          volumes:
+          - name: backup
+            persistentVolumeClaim:
+              claimName: backup-pvc
+          restartPolicy: OnFailure
